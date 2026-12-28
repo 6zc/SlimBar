@@ -44,11 +44,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
             return true
         }
         divider = makeItem("Boundary", position: min(460, max(324, Int(width * 0.61))))
-        if let button = divider.button {
-            button.image = NSImage(systemSymbolName: "line.vertical", accessibilityDescription: "分隔线")
-            if button.image == nil { button.title = "│" }
-            button.toolTip = "按住 ⌘ 拖动图标，分隔线左侧可收起"
-        }
+        divider.length = 5000
         setExpanded(false)
         refresh(state)
         monitor = ConditionMonitor { [weak self] state in self?.refresh(state) }
@@ -85,17 +81,21 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
     }
 
     func setExpanded(_ value: Bool) {
-        // Do not let the user fold the only way to reopen the bar.
-        if !value, expanded, let icon = control.button?.window?.frame,
-           let line = divider.button?.window?.frame, icon.midX < line.midX {
+        let defaults = UserDefaults.standard
+        let key = "NSStatusItem Preferred Position Boundary"
+        let position = defaults.integer(forKey: key)
+        // AppKit measures positions from the right edge. Keep the button reachable.
+        if !value, expanded, position > 0,
+           defaults.integer(forKey: "NSStatusItem Preferred Position SlimBar") >= position {
             misplaced = true
             showSettings()
             return
         }
         misplaced = false
         expanded = value
-        // A single off-screen boundary. No capture, cloned icons, or global spacing changes.
-        divider.length = value ? 8 : 5000
+        // Even a zero-length item has padding. Hiding it also clears its saved position.
+        divider.isVisible = !value
+        if value, position > 0 { defaults.set(position, forKey: key) }
         let action = value ? "收起" : "展开"
         control.button?.setAccessibilityLabel("SlimBar，\(action)图标")
         control.button?.toolTip = "\(action)图标 · 右键打开 SlimBar 设置"
@@ -154,7 +154,6 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
     func applicationWillTerminate(_ notification: Notification) {
         monitor?.stop()
         collapse?.cancel()
-        divider?.length = 8
         _ = visibility.apply(nil)
     }
 }
@@ -189,7 +188,7 @@ private struct Preferences: View {
                     .foregroundStyle(.orange).font(.callout)
             }
             if app.misplaced {
-                Label("按住 ⌘ 把三点图标拖到竖线右侧，再收起图标。", systemImage: "arrow.right")
+                Label("按住 ⌘ 把三点图标拖近时钟，再收起图标。", systemImage: "arrow.right")
                     .foregroundStyle(.orange)
             }
             Toggle(isOn: $app.autoHide) {
@@ -201,7 +200,7 @@ private struct Preferences: View {
             .toggleStyle(.switch).controlSize(.small)
             VStack(alignment: .leading, spacing: 6) {
                 Label("排列图标", systemImage: "command").font(.headline)
-                Text("按住 ⌘ 拖动图标或竖线。竖线左侧可收起，右侧常驻。打开设置或将指针停在菜单栏时，暂停自动收起。")
+                Text("展开后按住 ⌘ 拖动图标，把常用的放在靠近时钟的一侧。打开设置或将指针停在菜单栏时，暂停自动收起。")
                     .foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
             Divider()
