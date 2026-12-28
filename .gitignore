@@ -1,0 +1,4 @@
+.build/
+.scratch/
+.DS_Store
+*.app/
