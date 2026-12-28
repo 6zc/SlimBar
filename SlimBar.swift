@@ -36,6 +36,13 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         let screen = NSScreen.main
         let width = screen?.auxiliaryTopRightArea?.width ?? screen?.frame.width ?? 800
         control = makeItem("SlimBar", position: 280)
+        control.button?.image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
+            NSColor.white.setFill()
+            for x: CGFloat in [0, 6, 12] {
+                NSBezierPath(ovalIn: NSRect(x: x, y: 6, width: 4, height: 4)).fill()
+            }
+            return true
+        }
         divider = makeItem("Boundary", position: min(460, max(324, Int(width * 0.61))))
         if let button = divider.button {
             button.image = NSImage(systemSymbolName: "line.vertical", accessibilityDescription: "分隔线")
@@ -79,8 +86,8 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
 
     func setExpanded(_ value: Bool) {
         // Do not let the user fold the only way to reopen the bar.
-        if !value, expanded, let arrow = control.button?.window?.frame,
-           let line = divider.button?.window?.frame, arrow.midX < line.midX {
+        if !value, expanded, let icon = control.button?.window?.frame,
+           let line = divider.button?.window?.frame, icon.midX < line.midX {
             misplaced = true
             showSettings()
             return
@@ -90,8 +97,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         // A single off-screen boundary. No capture, cloned icons, or global spacing changes.
         divider.length = value ? 8 : 5000
         let action = value ? "收起" : "展开"
-        control.button?.image = NSImage(systemSymbolName: value ? "chevron.right" : "chevron.left",
-                                        accessibilityDescription: "SlimBar，" + action)
+        control.button?.setAccessibilityLabel("SlimBar，\(action)图标")
         control.button?.toolTip = "\(action)图标 · 右键打开 SlimBar 设置"
         scheduleCollapse()
     }
@@ -183,7 +189,7 @@ private struct Preferences: View {
                     .foregroundStyle(.orange).font(.callout)
             }
             if app.misplaced {
-                Label("按住 ⌘ 把箭头拖到竖线右侧，再收起图标。", systemImage: "arrow.right")
+                Label("按住 ⌘ 把三点图标拖到竖线右侧，再收起图标。", systemImage: "arrow.right")
                     .foregroundStyle(.orange)
             }
             Toggle(isOn: $app.autoHide) {
