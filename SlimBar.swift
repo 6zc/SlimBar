@@ -36,13 +36,15 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         let screen = NSScreen.main
         let width = screen?.auxiliaryTopRightArea?.width ?? screen?.frame.width ?? 800
         control = makeItem("SlimBar", position: 280)
-        control.button?.image = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
-            NSColor.white.setFill()
+        let dots = NSImage(size: NSSize(width: 16, height: 16), flipped: false) { _ in
+            NSColor.black.setFill()
             for x: CGFloat in [0, 6, 12] {
                 NSBezierPath(ovalIn: NSRect(x: x, y: 6, width: 4, height: 4)).fill()
             }
             return true
         }
+        dots.isTemplate = true
+        control.button?.image = dots
         divider = makeItem("Boundary", position: min(460, max(324, Int(width * 0.61))))
         divider.length = 5000
         setExpanded(false)
