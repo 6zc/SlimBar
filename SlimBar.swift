@@ -15,7 +15,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         }
     }
 
-    private let visibility = NativeVisibility()
+    private let visibilityQueue = DispatchQueue(label: "io.github.6zc.SlimBar.visibility")
     private var monitor: ConditionMonitor?
     private var control: NSStatusItem!
     private var divider: NSStatusItem!
@@ -66,7 +66,10 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
 
     private func refresh(_ newState: Conditions) {
         state = newState
-        applied = visibility.apply(state)
+        visibilityQueue.async {
+            let success = NativeVisibility().apply(newState)
+            DispatchQueue.main.async { self.applied = success }
+        }
     }
 
     func setRule(_ rule: Rule, for item: Control) {
@@ -84,7 +87,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
 
     func setExpanded(_ value: Bool) {
         let defaults = UserDefaults.standard
-        let key = "NSStatusItem Preferred Position Boundary"
+        let key = NativeVisibility.boundaryKey
         let position = defaults.integer(forKey: key)
         // AppKit measures positions from the right edge. Keep the button reachable.
         if !value, expanded, position > 0,
@@ -156,7 +159,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
     func applicationWillTerminate(_ notification: Notification) {
         monitor?.stop()
         collapse?.cancel()
-        _ = visibility.apply(nil)
+        _ = visibilityQueue.sync { NativeVisibility().apply(nil) }
     }
 }
 
@@ -180,6 +183,8 @@ private struct Preferences: View {
                 controlRow(.battery, icon: "battery.75", on: "已接入电源", off: "正在用电池")
                 Divider()
                 controlRow(.wifi, icon: "wifi", on: "已连接", off: "未连接")
+                Text("使用动态规则时，点菜单栏的三点可查看已收起的图标。")
+                    .font(.callout).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(16)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 14))
