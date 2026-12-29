@@ -19,6 +19,7 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
     private var monitor: ConditionMonitor?
     private var control: NSStatusItem!
     private var divider: NSStatusItem!
+    private let hiddenZone = HiddenZone()
     private var settings: NSWindow?
     private var collapse: Task<Void, Never>?
     private var editing = false
@@ -45,8 +46,14 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         }
         dots.isTemplate = true
         control.button?.image = dots
+        control.button?.target = self
+        control.button?.action = #selector(clicked)
+        control.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         divider = makeItem("Boundary", position: min(460, max(324, Int(width * 0.61))))
-        divider.length = 5000
+        divider.button?.isTransparent = true
+        divider.button?.isEnabled = false
+        divider.button?.setAccessibilityElement(false)
+        divider.isVisible = true
         setExpanded(false)
         refresh(state)
         monitor = ConditionMonitor { [weak self] state in self?.refresh(state) }
@@ -58,9 +65,6 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         if defaults.object(forKey: key) == nil { defaults.set(position, forKey: key) }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.autosaveName = name
-        item.button?.target = self
-        item.button?.action = #selector(clicked)
-        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         return item
     }
 
@@ -98,12 +102,10 @@ final class SlimBar: NSObject, NSApplicationDelegate, ObservableObject {
         }
         misplaced = false
         expanded = value
-        // Even a zero-length item has padding. Hiding it also clears its saved position.
-        divider.isVisible = !value
-        if value, position > 0 { defaults.set(position, forKey: key) }
+        hiddenZone.setExpanded(value, boundary: divider)
         let action = value ? "收起" : "展开"
         control.button?.setAccessibilityLabel("SlimBar，\(action)图标")
-        control.button?.toolTip = "\(action)图标 · 右键打开 SlimBar 设置"
+        control.button?.toolTip = value ? "收起图标 · 按住 ⌘ 将图标拖入胶囊即可隐藏" : "展开图标 · 右键打开 SlimBar 设置"
         scheduleCollapse()
     }
 
@@ -207,7 +209,7 @@ private struct Preferences: View {
             .toggleStyle(.switch).controlSize(.small)
             VStack(alignment: .leading, spacing: 6) {
                 Label("排列图标", systemImage: "command").font(.headline)
-                Text("展开后按住 ⌘ 拖动图标，把常用的放在靠近时钟的一侧。打开设置或将指针停在菜单栏时，暂停自动收起。")
+                Text("展开后按住 ⌘，把图标拖进胶囊即可隐藏，拖到胶囊右侧即可常驻。打开设置或将指针停在菜单栏时，暂停自动收起。")
                     .foregroundStyle(.secondary).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
             }
             Divider()

@@ -2,7 +2,7 @@ APP := .build/SlimBar.app
 CONTENTS := $(APP)/Contents
 BIN := $(CONTENTS)/MacOS/SlimBar
 DEST := $(HOME)/Applications
-SOURCES := SlimBar.swift Conditions.swift Visibility.swift
+SOURCES := SlimBar.swift Conditions.swift Visibility.swift HiddenZone.swift
 ARCHS ?= $(shell uname -m)
 BINARIES := $(addprefix .build/SlimBar-,$(ARCHS))
 
